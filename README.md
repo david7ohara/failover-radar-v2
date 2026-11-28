@@ -5,6 +5,15 @@ A small web app that shows real earthquakes and GitHub and Cloudflare status sid
 **Live demo:** https://failover-radar-v2-production.up.railway.app (no login, no keys)
 **Built for:** Kiroween 2026, Frankenstein category
 
+## Where to look
+- App code: `backend/` and `frontend/`
+- Kiro specs: `.kiro/specs/01-failover-radar/`
+- Kiro steering: `.kiro/steering/`
+- Kiro hooks: `.kiro/hooks/`
+- How Kiro was used, task by task: `KIRO_LOG.md`
+- Prompts used with Kiro: `kiro-prompts/`
+- Tests: `backend/tests/` and `frontend/*.test.js`, run on every push
+
 ## Why Frankenstein
 It stitches together things that don't normally go together: USGS seismic data, Atlassian Statuspage feeds from GitHub and Cloudflare, great-circle distance rules for cloud regions, a Leaflet map, a browser-only "My Stack" filter, and a rule-based runbook generator.
 
