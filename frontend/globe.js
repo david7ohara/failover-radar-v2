@@ -80,7 +80,7 @@
   // ------------------------------------------------------------
 
   function createStarfield() {
-    const count = isMobile ? 650 : 1100;
+    const count = isMobile ? 850 : 1500;
     const positions = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
 
@@ -129,6 +129,56 @@
   }
 
   const stars = createStarfield();
+
+  // ------------------------------------------------------------
+  // PROCEDURAL GALAXY BACKGROUND
+  // ------------------------------------------------------------
+
+  const galaxyCanvas = document.createElement('canvas');
+  galaxyCanvas.width = 1024;
+  galaxyCanvas.height = 512;
+
+  const galaxyContext = galaxyCanvas.getContext('2d');
+
+  const galaxyGradient = galaxyContext.createRadialGradient(
+    510, 250, 10,
+    510, 250, 430
+  );
+
+  galaxyGradient.addColorStop(0, '#17213d');
+  galaxyGradient.addColorStop(0.35, '#10182d');
+  galaxyGradient.addColorStop(0.7, '#080f20');
+  galaxyGradient.addColorStop(1, '#030812');
+
+  galaxyContext.fillStyle = galaxyGradient;
+  galaxyContext.fillRect(0, 0, 1024, 512);
+
+  // Subtle galaxy dust
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 512;
+    const radius = Math.random() * 1.1;
+
+    galaxyContext.fillStyle =
+      `rgba(160,190,255,${Math.random() * 0.12})`;
+
+    galaxyContext.beginPath();
+    galaxyContext.arc(x, y, radius, 0, Math.PI * 2);
+    galaxyContext.fill();
+  }
+
+  const galaxyTexture = new THREE.CanvasTexture(galaxyCanvas);
+
+  const galaxy = new THREE.Mesh(
+    new THREE.SphereGeometry(30, 32, 24),
+    new THREE.MeshBasicMaterial({
+      map: galaxyTexture,
+      side: THREE.BackSide,
+      depthWrite: false
+    })
+  );
+
+  scene.add(galaxy);
 
   // ------------------------------------------------------------
   // EARTH TEXTURE
@@ -248,6 +298,36 @@
   );
 
   root.add(atmosphere);
+
+  // ------------------------------------------------------------
+  // ORBITING SATELLITES
+  // ------------------------------------------------------------
+
+  const satelliteGroup = new THREE.Group();
+  scene.add(satelliteGroup);
+
+  const satellites = [];
+
+  for (let i = 0; i < 4; i++) {
+    const satellite = new THREE.Mesh(
+      new THREE.SphereGeometry(0.009, 8, 8),
+      new THREE.MeshBasicMaterial({
+        color: 0xb9dcff,
+        transparent: true,
+        opacity: 0.85
+      })
+    );
+
+    satelliteGroup.add(satellite);
+
+    satellites.push({
+      mesh: satellite,
+      angle: (Math.PI * 2 * i) / 4,
+      radius: 1.28 + (i % 2) * 0.12,
+      speed: 0.09 + i * 0.012,
+      inclination: 0.25 + i * 0.12
+    });
+  }
 
   // ------------------------------------------------------------
   // RESIZING
@@ -769,6 +849,17 @@
     root.quaternion.slerp(targetQuaternion, smooth);
 
     const seconds = time * 0.001;
+
+  satellites.forEach(function (satellite) {
+    satellite.angle += delta * satellite.speed;
+
+    satellite.mesh.position.set(
+      Math.cos(satellite.angle) * satellite.radius,
+      Math.sin(satellite.angle) *
+        satellite.radius * satellite.inclination,
+      Math.sin(satellite.angle) * satellite.radius
+    );
+  });
 
     pulses.forEach(function (pulse) {
       if (pulse.type === 'route') {
