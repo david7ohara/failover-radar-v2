@@ -71,7 +71,7 @@
   sunlight.position.set(4, 2, 5);
   scene.add(sunlight);
 
-  const blueFill = new THREE.DirectionalLight(0x287dbb, 0.28);
+  const blueFill = new THREE.DirectionalLight(0x287dbb, 0);
   blueFill.position.set(-4, -1, -4);
   scene.add(blueFill);
 
