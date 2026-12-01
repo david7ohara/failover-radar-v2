@@ -198,7 +198,7 @@
     map: fallbackTexture,
     color: 0xffffff,
     shininess: 22,
-    specular: new THREE.Color(0x294b68)
+    specular: new THREE.Color(0x000000)
   });
 
   const earth = new THREE.Mesh(
