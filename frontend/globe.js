@@ -67,7 +67,7 @@
 
   scene.add(new THREE.AmbientLight(0x9bbbd2, 0.72));
 
-  const sunlight = new THREE.DirectionalLight(0xffffff, 0.65);
+  const sunlight = new THREE.DirectionalLight(0xffffff, 1.05);
   sunlight.position.set(4, 2, 5);
   scene.add(sunlight);
 
@@ -196,7 +196,9 @@
 
   const earthMaterial = new THREE.MeshPhongMaterial({
     map: fallbackTexture,
-    color: 0xffffff
+    color: 0xffffff,
+    shininess: 22,
+    specular: new THREE.Color(0x000000)
   });
 
   const earth = new THREE.Mesh(
@@ -239,7 +241,7 @@
     new THREE.MeshBasicMaterial({
       color: 0x399bd6,
       transparent: true,
-      opacity: 0,
+      opacity: 0.035,
       side: THREE.BackSide,
       depthWrite: false
     })
