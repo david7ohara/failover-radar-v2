@@ -196,9 +196,7 @@
 
   const earthMaterial = new THREE.MeshPhongMaterial({
     map: fallbackTexture,
-    color: 0xffffff,
-    shininess: 22,
-    specular: new THREE.Color(0x000000)
+    color: 0xffffff
   });
 
   const earth = new THREE.Mesh(
