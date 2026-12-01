@@ -67,7 +67,7 @@
 
   scene.add(new THREE.AmbientLight(0x9bbbd2, 0.72));
 
-  const sunlight = new THREE.DirectionalLight(0xffffff, 1.65);
+  const sunlight = new THREE.DirectionalLight(0xffffff, 0.65);
   sunlight.position.set(4, 2, 5);
   scene.add(sunlight);
 
