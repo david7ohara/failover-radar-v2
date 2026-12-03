@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Live app | https://failover-radar-v2-production.up.railway.app (no login, no keys) |
-| Demo video | **Pending — add the YouTube link when published.** |
+| Demo video | https://youtu.be/4F-U-ks7WL0?si=0nBD4AFVg-lBCg-y |
 | Repository | https://github.com/david7ohara/failover-radar-v2 |
 | Engineering log | [KIRO_LOG.md](KIRO_LOG.md) |
 | Built for | Kiroween 2026, Frankenstein category |
