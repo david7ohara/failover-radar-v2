@@ -67,7 +67,7 @@ Ultimately, what surprised me was not simply that Kiro could generate code, but 
 
 - The checklist, incident brief, stack runbook and My Stack logic are implemented in separate files (`brief.js`, `runbook.js`, `stack.js`) with their own `node --test` suites. **[Kiro]**
 - My Stack is stored in `localStorage` inside try/catch and never sent to the server; blocked storage falls back to showing everything. **[Kiro]**
-- The first map was a 2D Leaflet map built by Kiro. Later, the visual layer was replaced with a rotating Three.js 3D globe, animated routes and a glass-style interface. This later visual stage was completed after Kiro credits ran out, with Gemini assistance, and I reviewed and tested it. **[Kiro, AI-assisted, Human]**
+- The first map was a 2D Leaflet map built by Kiro. Later, the visual layer was replaced with a rotating Three.js 3D globe, animated routes and a glass-style interface. This later visual stage was completed with Gemini assistance, and I reviewed and tested it. **[Kiro, AI-assisted, Human]**
 - The globe's route arcs and moving packets are illustrative visualizations, not live traffic. This distinction is documented in the project README.
 
 ## 8. AI-assisted workflow
