@@ -57,6 +57,14 @@ Failover Radar automates the mechanical part and stays honest about what it cann
 - Cautious wording: seismic proximity and provider status are presented as separate signals, and no causal claim is made
 - HTTPS-only source links in generated text
 
+## Built with Kiro
+
+- Specs: `.kiro/specs/01-failover-radar/` (requirements, design, tasks)
+- Steering: `.kiro/steering/` (product, tech, data-integrity rules)
+- Hook: `.kiro/hooks/run-tests.json` (configured to run the backend tests after Kiro edits backend files)
+- Prompts: `kiro-prompts/`, one task per session with an approval gate
+- Task-by-task record, including what was done by hand: [KIRO_LOG.md](KIRO_LOG.md)
+
 ## Incident-processing workflow
 
 ```mermaid
