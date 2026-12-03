@@ -44,6 +44,17 @@ I rejected several larger directions (multi-agent consensus, alerting, a templat
 - I validated the hook file as JSON. The hook is configured to run backend tests after a matching file save. I do not have independent log evidence confirming a particular hook execution during this CLI workflow, so I do not claim a successful observed run.
 - I also experimented with a second hook that scanned source code for banned wording. A manual test showed it flagged comments and test files that list the banned words, so I stopped relying on it. Wording is enforced by tests instead. **[Human]**
 
+## 5.1 What surprised me about Kiro
+
+The most significant surprise was discovering how effectively Kiro could support a structured software development workflow from an iPhone.
+I initially expected mobile-based development to introduce substantial friction, particularly when coordinating project requirements, implementation decisions, debugging, and testing. However, by combining Kiro's specification-driven workflow with steering files and terminal-based development, I was able to progress through the planned implementation with a level of consistency that exceeded my initial expectations.
+Three aspects stood out:
+- **Plan-to-implementation consistency:** Kiro helped translate the project's specifications into an organized implementation workflow. This made it easier to maintain alignment with the original architecture and requirements instead of relying on disconnected prompts and ad hoc changes.
+- **Context and engineering discipline:** Steering files provided persistent project guidance, while specifications helped keep implementation decisions connected to defined requirements. This reduced the need to repeatedly re-establish project context during development.
+- **Accessibility of serious development workflows:** Building and coordinating a full-stack prototype from an iPhone demonstrated that a constrained development environment does not necessarily prevent structured engineering work when the right tools and workflow are available.
+The experience also reinforced an important engineering lesson: AI-assisted development is most effective when the model operates within clearly defined requirements, architectural constraints, and verification processes. Kiro accelerated the workflow, but implementation review, debugging, testing, and final technical decisions still required deliberate human involvement.
+Ultimately, what surprised me was not simply that Kiro could generate code, but that it could help maintain a coherent development process from initial specifications through implementation and verification, even within a mobile-first working environment.
+
 ## 6. Backend decisions
 
 - **Distance by rule.** Haversine with R = 6371.0 km; the threshold is `<= 300.0`; region coordinates are approximate, city-level values in a data file, each marked approximate and checked by me against public sources. **[Kiro, Human]**
