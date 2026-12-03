@@ -1,22 +1,126 @@
-# Kiro Engineering Log (`KIRO_LOG.md`)
+Engineering Log: building Failover Radar with Kiro
 
-| Task | What Kiro did well | What I had to correct | Kiro feature used (specs, steering, tests) | Credits |
-| :--- | :--- | :--- | :--- | :--- |
-| **Prompt 0 (spec cleanup)** | Structured EARS requirements (`R1`–`R9`), `design.md`, and `tasks.md` cleanly | Tightened wording rules so speculative status words are banned | `.kiro/specs/01-failover-radar/`, `.kiro/steering/` | ~1.5 |
-| **T1 geo core** | Implemented Haversine great-circle distance and 6 AWS region coordinates | Enforced exact `NEARBY (within 300 km)` threshold label | `specs`, `steering`, `pytest` + Hypothesis property tests | ~2.0 |
-| **T2 USGS feed** | Built async USGS M4.5+ client with 60s TTL cache and stale fallback | Verified `last_success` timestamp handling on upstream timeout | `specs`, `steering`, mocked HTTPX `pytest` suite | ~2.5 |
-| **T3 Statuspage feeds** | Parsed GitHub and Cloudflare Statuspage feeds with 300s cache | Kept provider status strictly separate from seismic proximity | `specs`, `steering`, mocked HTTPX `pytest` suite | ~2.5 |
-| **T4 radar API** | Unified `/api/radar` response with nearest-alternative distance ranking | Required `"Nearest alternative by distance (health not verified)"` caveat | `specs`, `steering`, `pytest` | ~2.5 |
-| **T5 deploy prep** | Added deterministic Tokyo M6.8 `simulate=true` scenario + Dockerfile | Ensured `SIMULATION:` prefix on all simulated outputs | `specs`, `steering`, `pytest`, Railway deploy | ~2.0 |
-| **T6 map UI** | Built dark-mode Leaflet `1.9.4` radar map, `300 km` rings, and HUD cards | Replaced watermarked tiles with OpenStreetMap + compact mobile cards | `specs`, `steering`, DOM safety `pytest` | ~5.0 |
-| **T7 My Stack** | Created pure `frontend/stack.js` (`localStorage` only) + mobile drawer | Handled empty selection cleanly (`"Pick at least one region or provider"`) | `specs`, `steering`, 20 `node --test` unit tests | ~3.5 |
-| **T8 Template checklist** | Built deterministic `/api/checklist` + `checklist_templates.json` (no LLM) | Fixed mobile Safari scroll/scrim overlay & verified `https://` links | `specs`, `steering`, 70 `pytest` tests | ~6.1 |
-| **T9 Copy incident brief** | Built pure `frontend/brief.js` + 3-stage Safari clipboard fallback | Updated `requirements.md` R9 from Markdown/AI wording to plain-text template | `specs`, `steering`, 14 `node --test` tests (`104` total) | ~7.2 |
-| **T10 audit & docs** | Verified `70` pytest + `34` node tests and finalized `README.md` & `KIRO_LOG.md` | Removed an unsupported `.kiro/hooks` claim during the audit; a test-on-save hook (`.kiro/hooks/run-tests.json`) has since been added, so hooks are now used | Manual audit + `pytest` + `node --test` | 0.0 |
+This log records how Failover Radar was built, who or what did each part, and what went wrong along the way. It distinguishes work performed by Kiro, decisions and checks made by the developer, and work drafted or reviewed with other AI assistants.
 
-## Kiro CLI Notes
-Hooks: `.kiro/hooks/run-tests.json` is a PostFileSave command hook that runs the backend tests after Kiro edits backend Python files. Observed: after Kiro edited backend/geo.py, no hook output appeared, so I could not confirm the hook fires in the CLI. The hook file is committed in .kiro/hooks/.
-I also tried a wording-guard hook. A manual test showed it flagged comments and test files that list the banned words, so I removed it. Wording is enforced by tests instead.
+Labels used throughout
 
-- **What worked well:** Running Kiro CLI in a two-step **Plan -> Audit against `.kiro/steering/` -> Approve** workflow kept every file edit small, predictable, and 100% aligned with data-integrity rules. Starting fresh `kiro-cli chat` sessions (`0%` context) per task prevented context bloat and saved credits.
-- **What did not / lessons learned:** Large multi-task prompts consumed extra context tokens, whereas breaking work into single-task prompts (`PROMPT_1.md`–`PROMPT_10.md`) with explicit file scopes kept credit usage low and test suites green on every commit.
+* [Kiro] work produced by Kiro CLI from a prompt in kiro-prompts/, after I approved its plan
+* [Human] decisions, edits and checks made by me
+* [AI-assisted] drafted or reviewed with Claude or Gemini outside Kiro, then committed by me
+* [CI] automated checks performed by GitHub Actions
+
+Environment. Kiro CLI 3.5.0 in GitHub Codespaces, driven from an iPhone. Free-tier Kiro credits (50) were used up before the work finished.
+
+1. Origin and original problem
+
+I started from the idea that software teams watch many separate signals during an outage but rarely look at the physical world. After several rounds of scoping, I narrowed it to one problem: when an earthquake happens near a region that hosts your workloads, an on-call engineer must manually cross-reference seismic data, region locations and provider status. I chose to show those side by side, compute distances by rule, and generate plain-text briefs. [Human]
+
+I rejected several larger directions (multi-agent consensus, alerting, a template/kit product, a specialist marketplace) because each added claims I could not verify and work I could not finish. [Human]
+
+2. Initial architecture and plan
+
+* FastAPI backend with async feed fetching and an in-memory TTL cache; a vanilla JavaScript frontend with no build step; a single Dockerfile for Railway. [Human, AI-assisted]
+* Ten small tasks (T1 to T10), run one at a time, each with a written prompt and an approval gate before any code. [Human, AI-assisted]
+* Hard rules set up front: no invented numbers, no causal claims, simulated data always labeled. [Human]
+
+3. How Kiro specs were used
+
+* .kiro/specs/01-failover-radar/ holds requirements.md (EARS-style acceptance criteria, Requirements 1 to 10), design.md and tasks.md.
+* The first drafts were written with Gemini and Claude and committed by me on GitHub. [AI-assisted] They were not generated by Kiro.
+* Prompt 0 (kiro-prompts/PROMPT_0.md) asked Kiro to move the three spec files out of the steering folder into the spec folder, fix shortened URLs, unify the label “NEARBY (within 300 km)”, add an out-of-scope section, and rewrite tasks.md into T1 to T10. Kiro carried this out and I reviewed the result with ls and grep. [Kiro]
+* Later changes to the specs (the template-based checklist, the plain-text brief, Requirement 10 for the stack runbook) were made through prompts that updated the spec before any code. [Kiro + Human]
+
+4. How steering files guided development
+
+.kiro/steering/ contains product.md, tech.md and data-integrity.md. They were drafted with AI assistance and loaded by Kiro during development. [AI-assisted]
+
+File	Rule it enforces	Example effect
+data-integrity.md	No invented numbers; “nearby” wording; no causal claims; labels for simulation and stale data	Tests scan generated text for banned wording; nearest alternative is always labeled “health not verified”
+tech.md	FastAPI, httpx, no build step, tests use no network, secrets only in environment variables	Feed tests use saved fixtures; no API key is required
+product.md	Read-only assessment, not an automation tool; explicit out-of-scope list	No alerts, accounts or rerouting were built
+
+5. How hooks were used
+
+* .kiro/hooks/run-tests.json contains a PostFileSave command hook definition. It matches backend Python files and is configured to run python -m pytest backend/tests/ -q, with output limited to the last 20 lines and a 60-second timeout.
+* The hook configuration was checked and its JSON syntax validated. The development workflow used GitHub Codespaces with Kiro CLI on mobile. I do not claim to have independently verified a live file-save hook execution from the CLI logs.
+* A second wording-guard hook was experimented with. A manual test showed it flagged comments and test files that list the banned words, producing false positives. Test-based wording enforcement was retained instead. [Human]
+
+6. Backend decisions
+
+* Distance by rule. Haversine with R = 6371.0 km; the threshold is <= 300.0; region coordinates are approximate, city-level values in a data file, each marked approximate. [Kiro, Human]
+* Caching and failure. 60 s TTL for USGS and 300 s for Statuspage; on failure the API returns the last good data with stale: true and last_success instead of an error, and one failing provider does not affect the other. [Kiro]
+* Simulation as an input, not a data source. One clearly named synthetic event; its distance and classification are computed by the same code as live events. [Kiro]
+* Tests that do not touch the network. Feed responses are represented by saved fixtures used by the test suite. [Kiro, Human]
+* Property-based tests (Hypothesis) for distance symmetry, non-negativity and severity ordering. [Kiro]
+
+7. Frontend and Three.js
+
+* The checklist, incident brief, stack runbook and My Stack logic are separated into brief.js, runbook.js and stack.js, with their own node --test suites. [Kiro]
+* My Stack is stored in localStorage inside try/catch and never sent to the server; blocked storage falls back to showing everything. [Kiro]
+* The first map was a 2D Leaflet map built by Kiro. Later, the visual layer was replaced with a rotating Three.js 3D globe, animated routes and a glass-style interface. The later globe work was completed with Gemini assistance after Kiro credits ran out, and I reviewed and tested it. [AI-assisted, Human]
+* Route arcs and moving packets are visual representations, not live production traffic or actual failover activity.
+
+8. AI-assisted workflow
+
+* One task per Kiro session, each from a file in kiro-prompts/, ending with “show your plan first and wait for my approval”. I read every plan before approving it. [Human]
+* A second reviewer. I pasted Kiro’s plans into Gemini with a fixed rules list and asked for violations only. This caught missing exact label strings in T1. [AI-assisted]
+* Scoped permissions. I configured Kiro permissions with Claude’s assistance, defining which project paths and commands Kiro could use and which actions should remain denied or require approval. [Human, AI-assisted]
+* Checking AI suggestions. Several suggestions were wrong and were corrected before they reached the repo: an install command that piped a web page into the shell, a claim that a backup region was “healthy” (replaced with “nearest alternative by distance, health not verified”), and “zero hallucination” wording that only applies to deterministic output. [Human]
+
+9. Debugging and challenges
+
+Problem	Cause	Resolution
+Kiro reported T1 done before tests had run; pytest was “command not found”	Tests were never executed in a configured environment	Created a virtual environment, installed requirements, ran the tests myself, and told Kiro the exact test command from then on
+First Kiro CLI login expired	Device code timed out while switching browser tabs	Re-ran the device flow and finished the browser step quickly
+Spec files in the steering folder	Files were created in the wrong folder	Prompt 0 moved them into the spec folder
+A stray install.sh in the repo	It was a saved web page, not a script	Read it with head instead of executing it, then deleted it
+Wording-guard hook produced false alarms	It matched rule lists and comments	Stopped relying on the wording-guard approach; kept test-based enforcement
+Stack runbook button showed empty output	The output was not being generated or displayed as expected during development	Investigated and resolved during development; the exact corrective change was not recorded in this log
+Kiro credits ran out	50 starter credits used by the end of the runbook task	Did the remaining polish and CI by hand and documented it here
+
+10. Architectural decisions and trade-offs
+
+* Template checklist instead of an LLM. It always works without keys, cannot invent facts, and is easy to test. It is less flexible than generated text.
+* Browser-only My Stack. No accounts and no stored personal data. The cost is that a stack does not follow the user across devices.
+* Plain-text briefs, not Markdown. They paste cleanly into Slack, Discord, tickets and email.
+* In-memory cache. Simple and enough for a demo; it resets on restart and assumes one instance.
+* Vanilla JavaScript, no build step. Fewer failure points on a phone-based workflow.
+* Distance-only alternative. Without a trustworthy health signal, the honest output is “nearest by distance, verify yourself”.
+* 3D globe over a flat map. More memorable for a demo. It adds a WebGL dependency and animation that must stay clearly illustrative.
+
+11. How Kiro contributed
+
+* Turned approved, written plans into working code one task at a time, including the API, feed handling, rules and the browser-side generators. [Kiro]
+* Applied spec changes consistently (Prompt 0 and later spec updates). [Kiro]
+* Produced test suites and the backend test hook definition. [Kiro]
+* Kiro also made mistakes that the development process caught: claiming a task done before tests ran, and an uncovered environment problem.
+
+What was not done by Kiro: the initial spec and steering drafts, the later visual layer, the CI workflow, the README and this log, and the product decisions about scope and wording.
+
+12. Final status and lessons learned
+
+Status: deployed at https://failover-radar-v2-production.up.railway.app.
+
+Tests: 70 Python tests and 55 JavaScript tests passed in the reported test runs, for 125 passing tests in total. The Python run reported one pytest-asyncio deprecation warning.
+
+CI: GitHub Actions runs python -m pytest -q and node --test frontend/*.test.js on pushes to main and pull requests. The developer reports 11 successful workflow runs out of 11, including the latest reported run for commit 5753fc2.
+
+Not implemented: rerouting, alerts, accounts, region health checks or automatic infrastructure changes.
+
+Lessons
+
+1. Small, single-purpose tasks with an approval gate kept Kiro predictable and cheap.
+2. Never accept “done” without running the tests yourself.
+3. Specs and steering are most useful as constraints: most of what the project refused to claim is written in them.
+4. A second AI reviewer with a fixed checklist is useful, but its output still needs checking.
+5. Credits are a real constraint. Plan which work needs Kiro and which can be done by hand.
+
+Evidence index
+
+Claim	Where to look
+Specs	.kiro/specs/01-failover-radar/
+Steering	.kiro/steering/
+Hook definition	.kiro/hooks/run-tests.json
+Prompts	kiro-prompts/
+Tests and CI	backend/tests/, frontend/*.test.js, .github/workflows/test.yml
+History	Git commit history in the repository
