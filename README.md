@@ -1,63 +1,200 @@
-# Failover Radar
+Failover Radar
 
-A small web app that shows real earthquakes and GitHub and Cloudflare status side by side on a dark map, filtered to the stack you choose. It turns what it sees into a template checklist and a copy-ready incident brief.
+An operator-oriented disaster-readiness prototype. Failover Radar shows live earthquake data and cloud and SaaS status side by side on an interactive 3D globe, measures how close each quake is to a set of cloud regions, and turns what it sees into a checklist and two copy-ready briefs.
 
-**Live demo:** https://failover-radar-v2-production.up.railway.app (no login, no keys)
-**Built for:** Kiroween 2026, Frankenstein category
+	
+Live app	https://failover-radar-v2-production.up.railway.app (no login, no keys)
+Demo video	Add the final demo video link when published
+Repository	https://github.com/david7ohara/failover-radar-v2
+Engineering log	KIRO_LOG.md
+Built for	Kiroween 2026, Frankenstein category
 
-## Where to look
-- App code: `backend/` and `frontend/`
-- Kiro specs: `.kiro/specs/01-failover-radar/`
-- Kiro steering: `.kiro/steering/`
-- Kiro hooks: `.kiro/hooks/`
-- How Kiro was used, task by task: `KIRO_LOG.md`
-- Prompts used with Kiro: `kiro-prompts/`
-- Tests: `backend/tests/` and `frontend/*.test.js`, run on every push
+What this is, and what it is not
 
-## Why Frankenstein
-It stitches together things that don't normally go together: USGS seismic data, Atlassian Statuspage feeds from GitHub and Cloudflare, great-circle distance rules for cloud regions, a Leaflet map, a browser-only "My Stack" filter, and a rule-based runbook generator.
+* It is a read-only assessment tool: you open it, pick your stack, and it shows what is nearby and what is degraded.
+* The Tokyo M6.8 earthquake is a controlled simulation, always labeled SIMULATION. It is a demo input, not real data.
+* It does not reroute traffic, switch DNS, migrate workloads, send alerts or perform any failover. The “nearest alternative” is a distance calculation, labeled “health not verified”.
+* It is a prototype. It is not production-ready and has not been load tested.
 
-## What it does today
-- Live M4.5+ earthquakes from the past day (USGS), cached for 60 seconds
-- Live GitHub and Cloudflare status (Statuspage), cached for 300 seconds
-- Distance from each quake to six approximate cloud regions, classified "NEARBY (within 300 km)" or "CLEAR"
-- Nearest alternative region by distance, always labeled "health not verified"
-- My Stack: choose your regions and providers; saved only in your browser
-- Template checklist (rule-based, no AI at runtime) and a plain-text incident brief you can copy
-- Simulate: a clearly labeled SIMULATION event near Tokyo for demos. It is a demo input, not real data
-- Stale data is labeled with its last successful fetch time
+Problem
 
-## What it does not do
-- It does not predict outages or damage. Seismic proximity and provider status are separate signals.
-- It cannot tell you whether any cloud region is operational or degraded beyond fetched status feeds.
-- Region coordinates are approximate, city-level values.
-- Only GitHub and Cloudflare status are included today. No alerts, no accounts.
+When a large earthquake happens near a region that hosts your workloads, an on-call engineer has to cross-reference seismic coordinates, cloud region locations and provider status pages by hand, under time pressure, across separate sites. Most of that lookup is mechanical, and it is easy to get wrong or to word badly in an incident channel.
 
-## Data sources and credits
-USGS Earthquake Hazards feeds; GitHub Status and Cloudflare Status (Atlassian Statuspage); Leaflet 1.9.4; map tiles and data by OpenStreetMap contributors.
+Solution
 
-## Data integrity rules
-Every number shown comes from a fetched feed or a documented rule. Speculative or unverified status claims are never used. Simulated data and template output are always labeled.
+Failover Radar automates the mechanical part and stays honest about what it cannot know:
 
-## Run locally
+1. It fetches live USGS earthquakes and GitHub and Cloudflare status.
+2. It computes great-circle distances to six cloud regions and flags any region within 300 km as NEARBY.
+3. It names the nearest other region by distance, labeled “health not verified”.
+4. It lets the user choose their own regions and providers (My Stack), stored only in the browser.
+5. It generates a template checklist, an incident brief and a stack runbook as plain text, built only from fetched data.
+
+Features
+
+Data
+
+* Live USGS M4.5+ earthquakes from the past 24 hours
+* GitHub Status and Cloudflare Status (Atlassian Statuspage format)
+* Asynchronous fetching, in-memory TTL caching, and a stale-data fallback that labels old data with its last successful fetch time
+
+Analysis
+
+* Haversine great-circle distance (R = 6371.0 km) from each earthquake to six approximate AWS regions
+* Classification: NEARBY (within 300 km) when distance <= 300.0 km, otherwise CLEAR
+* Nearest alternative region by distance, labeled “Nearest alternative by distance (health not verified)”
+
+Interface
+
+* Rotating Three.js 3D globe with region markers, earthquake markers, animated route arcs and camera focus on the nearby hub in simulation. Routes and moving packets are illustrative, not live traffic
+* Provider status panels and an earthquake summary with source links
+* My Stack drawer, saved in the browser only and never sent to the server
+* Operator checklist (template-based), Copy incident brief, Copy stack runbook (plain text for Slack, Discord, email or tickets)
+* Persistent SIMULATION banner whenever simulated data is shown
+
+Integrity
+
+* No generative AI at runtime. Every number shown is fetched or computed by a documented rule
+* Cautious wording: seismic proximity and provider status are presented as separate signals, and no causal claim is made
+* HTTPS-only source links in generated text
+
+Incident-processing workflow
+
+flowchart LR
+    A["USGS GeoJSON"] --> D["FastAPI /api/radar"]
+    B["GitHub Status"] --> D
+    C["Cloudflare Status"] --> D
+    D --> E["TTL cache with stale fallback"]
+    D --> F["Haversine distance to 6 regions"]
+    F --> G{"Within 300 km?"}
+    G -- yes --> H["NEARBY and nearest alternative"]
+    G -- no --> I["CLEAR"]
+    H --> J["Globe and panels"]
+    I --> J
+    J --> K["Template checklist"]
+    J --> L["Copy incident brief"]
+    J --> M["Copy stack runbook"]
+
+Architecture
+
+flowchart TB
+    subgraph Browser
+        UI["Three.js globe and panels"]
+        MS["My Stack (localStorage only)"]
+        GEN["Checklist, brief and runbook builders"]
+    end
+    subgraph Server["FastAPI container (Railway)"]
+        API["/api/health, /api/radar, /api/checklist"]
+        FEED["Async feed fetchers"]
+        CACHE["In-memory TTL cache"]
+        PROX["Proximity and nearest-alternative rules"]
+    end
+    UP["USGS, GitHub Status, Cloudflare Status"]
+    UI --> API
+    MS --> GEN
+    API --> FEED --> UP
+    FEED --> CACHE
+    API --> PROX
+
+The backend is stateless apart from its in-memory cache. The frontend is vanilla JavaScript with no build step.
+
+Technology stack
+
+Layer	Choice
+Backend	Python 3.11, FastAPI, httpx, Pydantic, uvicorn
+Frontend	HTML, CSS, vanilla JavaScript, Three.js r128 (loaded from cdnjs)
+Tests	pytest, Hypothesis (property-based), node --test
+CI	GitHub Actions (.github/workflows/test.yml)
+Packaging and hosting	Dockerfile listening on $PORT, deployed on Railway
+Development tooling	Kiro CLI 3.5.0 (specs, steering, hooks), GitHub Codespaces
+
+External data sources
+
+Source	Endpoint	Cache
+USGS Earthquake Hazards Program	https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson	60 s
+GitHub Status	https://www.githubstatus.com/api/v2/summary.json	300 s
+Cloudflare Status	https://www.cloudflarestatus.com/api/v2/summary.json	300 s
+
+Globe imagery uses the Earth texture hosted in the Three.js examples texture directory: https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg. Three.js is MIT licensed; the texture is a separate asset.
+
+Controlled disaster simulation
+
+GET /api/radar?simulate=true adds exactly one synthetic event: SIMULATION-1, M6.8, offshore Tokyo. Everything derived from it is computed by the same rules as live data: in the live demo the distance to ap-northeast-1 (Tokyo) was 113.2 km, so Tokyo is classified NEARBY and ap-southeast-1 (Singapore) is named as the nearest alternative. The event is titled “SIMULATION”, carries simulated: true, and is excluded from live counts.
+
+API
+
+Endpoint	Behavior
+GET /api/health	Returns a short OK response.
+GET /api/radar?simulate=false	Returns quakes, provider status, per-region proximity and classification, nearest alternatives, generated_at_utc and attribution. With simulate=true it also includes the simulated event.
+GET /api/checklist	Builds the template checklist on the server from its own data. Invalid identifiers return 404.
+
+Failure behavior: if an upstream feed fails or times out, the API still responds. It returns the last good data for that feed with stale: true and last_success, or an empty list if none exists. One failing provider does not block the others.
+
+Installation
+
+Requirements: Python 3.11+, and Node.js only if you want to run the frontend tests.
+
+git clone https://github.com/david7ohara/failover-radar-v2.git
+cd failover-radar-v2
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/uvicorn backend.main:app --port 8000
-Open http://localhost:8000
 
-## Tests
+Open http://localhost:8000. No API keys are needed.
+
+Docker (the Dockerfile reads PORT; this exact command has not been run locally, Railway builds from the same Dockerfile):
+
+docker build -t failover-radar .
+docker run -p 8000:8000 -e PORT=8000 failover-radar
+
+Repository structure
+
+backend/            FastAPI app, feed fetchers, proximity rules, checklist, tests
+frontend/           index.html, app.js, brief.js, runbook.js, stack.js, globe code, tests
+.kiro/specs/01-failover-radar/   requirements.md, design.md, tasks.md
+.kiro/steering/     product.md, tech.md, data-integrity.md
+.kiro/hooks/        run-tests.json
+kiro-prompts/       the prompts used to steer Kiro, task by task
+.github/workflows/  test.yml (CI)
+Dockerfile          container for Railway
+KIRO_LOG.md         engineering log
+
+Testing
+
 .venv/bin/python -m pytest -q
-70 passed. Property-based tests use Hypothesis. Frontend pure functions have 34 passing tests via `node --test frontend/*.test.js`. Tests use saved sample data and no network.
+node --test frontend/*.test.js
 
-## Deploy
-A Dockerfile listens on $PORT. Deployed on Railway at https://railway.app.
+Verified results from the reported test runs:
 
-## How Kiro was used
-Built with Kiro CLI: specs (`requirements.md`, `design.md`, `tasks.md`) in `.kiro/specs/01-failover-radar`, steering files (`product.md`, `tech.md`, `data-integrity.md`) in `.kiro/steering`, scoped permission rules, and property-based tests. See `KIRO_LOG.md` for a task-by-task record. The app has no AI at runtime; AI assisted the build only.
-Hooks: a PostFileSave command hook in .kiro/hooks/run-tests.json runs the backend tests after Kiro edits backend Python files.
+* 70 Python tests passed (one pytest-asyncio deprecation warning).
+* 55 JavaScript tests passed.
+* 125 tests passed in total.
 
-## Pre-existing code
-Libraries: FastAPI, Uvicorn, HTTPX, Pydantic, pytest, pytest-asyncio, Hypothesis (`requirements.txt`), and Leaflet 1.9.4. No other pre-existing code.
+Property-based tests (Hypothesis) cover the distance and severity logic. Tests use saved sample data and make no network calls.
 
-## License
-MIT
+GitHub Actions runs both suites on pushes to main and pull requests. The developer reports that all 11 workflow runs, including the latest run for commit 5753fc2, completed successfully.
+
+Current limitations
+
+* Simulated scenario only. No automatic rerouting, DNS switching, migration or any infrastructure change.
+* “Nearest alternative” is distance only. Region health is never verified.
+* Six AWS regions with approximate, city-level coordinates.
+* Only GitHub and Cloudflare status are monitored.
+* Public status pages can lag real incidents, so a clear dashboard is not proof that nothing is wrong.
+* In-memory cache: it resets when the server restarts, and one instance is assumed.
+* No alerts, accounts or notifications. A user has to open the page.
+* The 3D globe needs WebGL.
+
+Roadmap
+
+Not built, listed for direction only:
+
+* Alerts (Slack, Discord, email) for the providers and regions a user selects
+* More status sources, including cloud-provider health feeds
+* Verified region-health inputs before any alternative is suggested
+* Optional integrations for real failover actions, behind explicit human approval
+* Team sharing and saved stacks
+
+Data sources, credits and license
+
+Seismic data: USGS Earthquake Hazards Program. Status data: GitHub Status and Cloudflare Status. Globe: Three.js. Earth imagery: the Earth texture hosted in the Three.js examples texture directory (see External data sources). Released under the MIT License (see LICENSE).
